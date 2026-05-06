@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyForge — AI Study Planner</title>
+<!-- jsPDF for PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    /* Theme: derived from Economic_Report.pptx */
+    --primary:    #1F4E79;   /* deep navy — titles, headings, primary buttons */
+    --primary-dk: #163A5C;   /* darker navy for hover */
+    --accent:     #2E75B6;   /* mid blue — accents, links, active states */
+    --tint:       #DEEBF7;   /* very light blue — table headers, tints, panels */
+    --tint-2:     #F2F7FC;   /* even lighter blue — subtle backgrounds */
+    --bg:         #FFFFFF;   /* page background */
+    --surface:    #FFFFFF;
+    --border:     #BFBFBF;   /* light grey border */
+    --border-soft:#E5E9EE;
+    --ink:        #1F1F1F;   /* near-black body text */
+    --ink-dim:    #595959;   /* secondary text */
+    --ink-faint:  #8A8A8A;   /* tertiary / metadata */
+    --warn:       #C0392B;
+    --priority-high: #C0392B;
+    --priority-low:  #BFBFBF;
+    --break:      #DEEBF7;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Calibri', 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 32px 28px 80px;
+    position: relative;
+  }
+
+  /* ============ HEADER ============ */
+  .top-band {
+    background: var(--primary);
+    color: white;
+    padding: 28px 36px;
+    border-radius: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 36px;
+    box-shadow: 0 2px 6px rgba(31, 78, 121, 0.15);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .brand-mark {
+    width: 44px;
+    height: 44px;
+    background: white;
+    color: var(--primary);
+    border-radius: 4px;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+  }
+
+  .brand-text .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: rgba(255,255,255,0.75);
+  }
+
+  .brand-text .name {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-top: 2px;
+  }
+
+  .top-band .meta {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: rgba(255,255,255,0.8);
+    text-align: right;
+  }
+
+  .top-band .meta strong { color: white; font-weight: 700; }
+
+  /* ============ HERO ============ */
+  .hero {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 48px;
+    align-items: end;
+    margin-bottom: 44px;
+    padding-bottom: 28px;
+    border-bottom: 2px solid var(--primary);
+  }
+
+  .hero h1 {
+    font-size: clamp(36px, 5vw, 56px);
+    font-weight: 300;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--primary);
+  }
+
+  .hero h1 strong { font-weight: 700; }
+
+  .hero p {
+    color: var(--ink-dim);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .section-tag {
+    display: inline-block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  /* ============ PANELS ============ */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: 6px;
+    padding: 28px 32px 32px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .panel-header .num {
+    background: var(--primary);
+    color: white;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .panel-header h2 {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--primary);
+    letter-spacing: -0.01em;
+  }
+
+  /* ============ FORM ============ */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 24px;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-full { grid-column: 1 / -1; }
+
+  label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-dim);
+    letter-spacing: 0.04em;
+  }
+
+  input, select, textarea {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 12px;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 14px;
+    transition: border 0.15s, box-shadow 0.15s;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(46, 117, 182, 0.15);
+  }
+
+  textarea { resize: vertical; min-height: 80px; }
+
+  .subjects-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+
+  .subject-row {
+    display: grid;
+    grid-template-columns: 1fr 110px 130px 36px;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .subject-row input, .subject-row select { padding: 8px 10px; font-size: 13px; }
+
+  .icon-btn {
+    background: white;
+    border: 1px solid var(--border);
+    color: var(--ink-dim);
+    border-radius: 4px;
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    transition: all 0.15s;
+    -webkit-tap-highlight-color: rgba(192, 57, 43, 0.3);
+    touch-action: manipulation;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .icon-btn:hover, .icon-btn:active { border-color: var(--warn); color: var(--warn); background: #FDF1EE; }
+
+  .add-subject {
+    background: var(--tint-2);
+    border: 1px dashed var(--accent);
+    color: var(--accent);
+    border-radius: 4px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 4px;
+    transition: background 0.15s, border-style 0.15s;
+    -webkit-tap-highlight-color: rgba(46, 117, 182, 0.3);
+    touch-action: manipulation;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    display: block;
+  }
+
+  .add-subject:hover, .add-subject:active { background: var(--tint); border-style: solid; }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 24px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 12px 26px;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    -webkit-tap-highlight-color: rgba(255, 255, 255, 0.2);
+    touch-action: manipulation;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .btn-primary:hover, .btn-primary:active { background: var(--primary-dk); }
+  .btn-primary:active { transform: translateY(1px); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .btn-secondary {
+    background: white;
+    border: 1px solid var(--border);
+    color: var(--ink);
+    border-radius: 4px;
+    padding: 12px 18px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border 0.15s, color 0.15s;
+    -webkit-tap-highlight-color: rgba(46, 117, 182, 0.2);
+    touch-action: manipulation;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .btn-secondary:hover, .btn-secondary:active { border-color: var(--accent); color: var(--accent); }
+
+  .btn-pdf {
+    background: white;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 4px;
+    padding: 12px 18px;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    -webkit-tap-highlight-color: rgba(46, 117, 182, 0.2);
+    touch-action: manipulation;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .btn-pdf:hover, .btn-pdf:active { background: var(--tint); }
+  .btn-pdf.show { display: inline-flex; }
+
+  .pdf-icon {
+    background: var(--accent);
+    color: white;
+    font-size: 9px;
+    font-weight: 700;
+    border-radius: 2px;
+    padding: 2px 5px;
+    line-height: 1;
+  }
+
+  .validation {
+    color: var(--warn);
+    background: #FDF1EE;
+    border-left: 3px solid var(--warn);
+    padding: 10px 14px;
+    border-radius: 0 4px 4px 0;
+    font-size: 13px;
+    margin-top: 14px;
+    display: none;
+  }
+  .validation.show { display: block; }
+
+  /* ============ RESULTS ============ */
+  .results {
+    margin-top: 48px;
+    display: none;
+    animation: rise 0.4s ease;
+  }
+
+  .results.show { display: block; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .results-header {
+    background: var(--tint);
+    padding: 24px 32px;
+    border-radius: 6px 6px 0 0;
+    border-bottom: 3px solid var(--primary);
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+
+  .results-title {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--primary);
+    letter-spacing: -0.01em;
+  }
+
+  .results-subtitle {
+    color: var(--ink-dim);
+    font-size: 13px;
+    margin-top: 4px;
+  }
+
+  .stats { display: flex; gap: 32px; }
+
+  .stat { text-align: right; }
+
+  .stat-num {
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--primary);
+    display: block;
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--ink-dim);
+    margin-top: 4px;
+    font-weight: 600;
+  }
+
+  /* ============ FILTER BAR ============ */
+  .filter-bar {
+    background: white;
+    border: 1px solid var(--border-soft);
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+    padding: 16px 32px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  .filter-chip {
+    background: white;
+    border: 1px solid var(--border);
+    color: var(--ink-dim);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .filter-chip.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 200px;
+    padding: 6px 12px;
+    font-size: 13px;
+    margin-left: auto;
+  }
+
+  /* ============ DAY CARDS ============ */
+  .schedule { display: grid; gap: 14px; }
+
+  .day-card {
+    background: white;
+    border: 1px solid var(--border-soft);
+    border-left: 4px solid var(--primary);
+    border-radius: 4px;
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 24px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .day-card:hover {
+    border-left-color: var(--accent);
+    box-shadow: 0 2px 8px rgba(31, 78, 121, 0.08);
+  }
+
+  .day-num {
+    font-size: 44px;
+    line-height: 1;
+    color: var(--primary);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+
+  .day-name {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--ink-dim);
+    margin-top: 6px;
+    font-weight: 600;
+  }
+
+  .blocks { display: flex; flex-direction: column; gap: 6px; }
+
+  .block {
+    display: grid;
+    grid-template-columns: 100px 1fr 70px;
+    gap: 16px;
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--tint-2);
+    border-radius: 3px;
+    border-left: 3px solid var(--accent);
+  }
+
+  .block.priority-high { border-left-color: var(--priority-high); }
+  .block.priority-low { border-left-color: var(--priority-low); }
+  .block.break {
+    background: white;
+    border: 1px dashed var(--border);
+    border-left: 3px solid var(--break);
+    opacity: 0.85;
+  }
+
+  .block-time {
+    font-size: 12px;
+    color: var(--ink-dim);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  .block-subject {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--primary);
+  }
+
+  .block.break .block-subject { color: var(--ink-dim); font-weight: 600; }
+
+  .block-task {
+    font-size: 12px;
+    color: var(--ink-dim);
+    margin-top: 2px;
+  }
+
+  .block-duration {
+    text-align: right;
+    font-size: 11px;
+    color: var(--ink-faint);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ============ TIPS ============ */
+  .tips {
+    margin-top: 36px;
+    padding: 28px 32px;
+    background: var(--tint-2);
+    border: 1px solid var(--border-soft);
+    border-radius: 6px;
+  }
+
+  .tips-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .tips-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--primary);
+  }
+
+  .tip-tag {
+    background: var(--primary);
+    color: white;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+
+  .tips-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+  }
+
+  .tip {
+    padding: 14px 16px;
+    background: white;
+    border: 1px solid var(--border-soft);
+    border-left: 3px solid var(--accent);
+    border-radius: 3px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+
+  .tip strong { color: var(--primary); display: block; margin-bottom: 4px; font-size: 14px; }
+
+  /* ============ TOAST ============ */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    background: var(--primary);
+    color: white;
+    padding: 12px 22px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 13px;
+    box-shadow: 0 6px 20px rgba(31,78,121,0.3);
+    transform: translateY(150%);
+    transition: transform 0.4s cubic-bezier(.22,1,.36,1);
+    z-index: 100;
+  }
+
+  .toast.show { transform: translateY(0); }
+
+  .empty-results {
+    text-align: center;
+    padding: 50px 20px;
+    color: var(--ink-faint);
+    font-size: 13px;
+    background: white;
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+  }
+
+  footer {
+    margin-top: 60px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-soft);
+    color: var(--ink-faint);
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* ============ MOBILE ============ */
+  @media (max-width: 768px) {
+    body { overflow-x: hidden; }
+    .container { padding: 20px 16px 60px; }
+    .hero { grid-template-columns: 1fr; gap: 16px; }
+    .form-grid { grid-template-columns: 1fr; }
+
+    /* Subject row: name + remove on top, two selects below — using flex-wrap */
+    .subject-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .subject-row > input[data-k="name"] {
+      flex: 1 1 calc(100% - 44px);
+      min-width: 0;
+      order: 1;
+    }
+    .subject-row > .icon-btn {
+      flex: 0 0 36px;
+      order: 2;
+    }
+    .subject-row > select {
+      flex: 1 1 calc(50% - 4px);
+      min-width: 0;
+      order: 3;
+    }
+
+    .add-subject { width: 100%; padding: 12px; font-size: 14px; }
+
+    .day-card { grid-template-columns: 1fr; gap: 10px; padding: 16px; }
+    .day-num { font-size: 32px; display: inline-block; margin-right: 12px; vertical-align: middle; }
+    .day-name { display: inline-block; }
+    .block { grid-template-columns: 80px 1fr; }
+    .block-duration { display: none; }
+    .stats { gap: 20px; }
+    .stat-num { font-size: 22px; }
+    .results-title { font-size: 22px; }
+    .top-band { padding: 18px 22px; flex-direction: column; gap: 12px; align-items: flex-start; }
+    .top-band .meta { text-align: left; }
+    .panel { padding: 22px 18px; }
+    .results-header { padding: 20px 22px; flex-direction: column; align-items: flex-start; }
+    .filter-bar { padding: 14px 22px; }
+    .tips { padding: 22px 18px; }
+    .actions { gap: 8px; flex-wrap: wrap; }
+    .actions button { flex: 1; min-width: 120px; }
+    .toast { right: 16px; left: 16px; bottom: 16px; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- HEADER (navy band like slide 1 cover) -->
+  <div class="top-band">
+    <div class="brand">
+      <div class="brand-mark">SF</div>
+      <div class="brand-text">
+        <div class="label">AI-Powered Productivity</div>
+        <div class="name">StudyForge</div>
+      </div>
+    </div>
+    <div class="meta">
+      <strong>v1.4</strong> · LOGIC-DRIVEN · 2026
+    </div>
+  </div>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div>
+      <span class="section-tag">Personalized Study Planning</span>
+      <h1>Forge a study plan that <strong>actually works.</strong></h1>
+    </div>
+    <p>Tell us your subjects, your hours, and the test date. We'll generate a personalized schedule with priority weighting, breaks, and study tips — no spreadsheets, no guesswork.</p>
+  </section>
+
+  <!-- INPUT PANEL -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="num">1</div>
+      <h2>Plan Inputs</h2>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="studentName">Your Name</label>
+        <input id="studentName" type="text" placeholder="e.g. Alex Morgan" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label for="goalDate">Target Date</label>
+        <input id="goalDate" type="date">
+      </div>
+
+      <div class="field">
+        <label for="dailyHours">Hours Per Day</label>
+        <select id="dailyHours">
+          <option value="1">1 hour</option>
+          <option value="2" selected>2 hours</option>
+          <option value="3">3 hours</option>
+          <option value="4">4 hours</option>
+          <option value="5">5 hours</option>
+          <option value="6">6 hours</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="studyStyle">Study Style</label>
+        <select id="studyStyle">
+          <option value="focused">Long focused blocks</option>
+          <option value="pomodoro" selected>Pomodoro (25/5)</option>
+          <option value="mixed">Mixed sessions</option>
+        </select>
+      </div>
+
+      <div class="field field-full">
+        <label>Subjects + Difficulty</label>
+        <div class="subjects-list" id="subjectsList"></div>
+        <button class="add-subject" type="button" onclick="handleAddSubject()">+ Add Subject</button>
+      </div>
+
+      <div class="field field-full">
+        <label for="notes">Notes (optional)</label>
+        <textarea id="notes" placeholder="e.g. weakest in calculus, exam covers chapters 1-7..."></textarea>
+      </div>
+    </div>
+
+    <div class="validation" id="validation"></div>
+
+    <div class="actions">
+      <button class="btn-primary" id="generateBtn">Generate Plan</button>
+      <button class="btn-secondary" id="resetBtn">Reset</button>
+      <button class="btn-pdf" id="exportBtn">
+        <span class="pdf-icon">PDF</span>
+        Export as PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <section class="results" id="results">
+    <div class="results-header">
+      <div>
+        <div class="results-title">Your Study Plan</div>
+        <div class="results-subtitle" id="planMeta"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-num" id="statDays">0</span><div class="stat-label">days</div></div>
+        <div class="stat"><span class="stat-num" id="statHours">0</span><div class="stat-label">hours</div></div>
+        <div class="stat"><span class="stat-num" id="statSessions">0</span><div class="stat-label">sessions</div></div>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-chip active" data-filter="all">All Subjects</div>
+      <div id="subjectFilters" style="display:contents"></div>
+      <input type="text" class="search-input" id="searchInput" placeholder="Search topics...">
+    </div>
+
+    <div class="schedule" id="schedule"></div>
+
+    <div class="tips">
+      <div class="tips-header">
+        <div class="tips-title">Study Tips</div>
+        <div class="tip-tag">Generated</div>
+      </div>
+      <div class="tips-list" id="tipsList"></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>StudyForge · No-code AI App</span>
+    <span>HTML · CSS · JavaScript · jsPDF</span>
+  </footer>
+
+</div>
+
+<div class="toast" id="toast">Plan generated</div>
+
+<script>
+/* ============================================================
+   AI STUDY PLANNER — logic-driven app (no database)
+   Theme: derived from Economic_Report.pptx
+   PDF export via jsPDF
+   ============================================================ */
+
+const state = {
+  subjects: [
+    { name: 'Mathematics', difficulty: 'hard', priority: 'high' },
+    { name: 'History', difficulty: 'medium', priority: 'medium' },
+  ],
+  plan: null,
+  filter: 'all',
+  searchTerm: '',
+};
+
+const $ = id => document.getElementById(id);
+const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// ---------- SUBJECT ROWS ----------
+function renderSubjects() {
+  const list = $('subjectsList');
+  list.innerHTML = '';
+  state.subjects.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'subject-row';
+    row.innerHTML = `
+      <input type="text" placeholder="Subject name" value="${s.name}" data-i="${i}" data-k="name">
+      <select data-i="${i}" data-k="difficulty">
+        <option value="easy" ${s.difficulty==='easy'?'selected':''}>Easy</option>
+        <option value="medium" ${s.difficulty==='medium'?'selected':''}>Medium</option>
+        <option value="hard" ${s.difficulty==='hard'?'selected':''}>Hard</option>
+      </select>
+      <select data-i="${i}" data-k="priority">
+        <option value="low" ${s.priority==='low'?'selected':''}>Low priority</option>
+        <option value="medium" ${s.priority==='medium'?'selected':''}>Medium priority</option>
+        <option value="high" ${s.priority==='high'?'selected':''}>High priority</option>
+      </select>
+      <button class="icon-btn" data-remove="${i}" title="Remove">×</button>
+    `;
+    list.appendChild(row);
+  });
+
+  list.querySelectorAll('input, select').forEach(el => {
+    el.addEventListener('input', e => {
+      const i = +e.target.dataset.i;
+      const k = e.target.dataset.k;
+      state.subjects[i][k] = e.target.value;
+    });
+  });
+  list.querySelectorAll('[data-remove]').forEach(b => {
+    b.addEventListener('click', e => {
+      const i = +e.target.dataset.remove;
+      state.subjects.splice(i, 1);
+      renderSubjects();
+    });
+  });
+}
+
+// Add Subject button — bound via inline onclick on the button itself
+// IMPORTANT: function name must NOT match the button's id, since elements
+// with ids become global window properties and would shadow the function
+function handleAddSubject() {
+  state.subjects.push({ name: '', difficulty: 'medium', priority: 'medium' });
+  renderSubjects();
+  // Make the newly-added row visible — important on mobile
+  const list = $('subjectsList');
+  const lastRow = list.lastElementChild;
+  if (lastRow) {
+    lastRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Brief visual highlight so the user sees something happened
+    lastRow.style.transition = 'background 0.6s';
+    lastRow.style.background = 'var(--tint)';
+    setTimeout(() => { lastRow.style.background = ''; }, 700);
+    // Focus the new input on desktop only (avoid popping mobile keyboard)
+    if (window.matchMedia('(min-width: 769px)').matches) {
+      const firstInput = lastRow.querySelector('input');
+      if (firstInput) firstInput.focus();
+    }
+  }
+}
+
+// ---------- VALIDATION ----------
+function fail(msg) {
+  const v = $('validation');
+  v.textContent = '⚠ ' + msg;
+  v.classList.add('show');
+  return false;
+}
+
+function validate() {
+  const v = $('validation');
+  v.classList.remove('show');
+  v.textContent = '';
+
+  if (!$('studentName').value.trim()) return fail('Please enter your name');
+  const date = $('goalDate').value;
+  if (!date) return fail('Please select a target date');
+
+  const today = new Date(); today.setHours(0,0,0,0);
+  const target = new Date(date);
+  if (target < today) return fail('Target date cannot be in the past');
+
+  const validSubjects = state.subjects.filter(s => s.name.trim());
+  if (validSubjects.length === 0) return fail('Add at least one subject');
+
+  const days = Math.ceil((target - today) / 86400000) + 1;
+  if (days > 60) return fail('Plans are limited to 60 days max');
+
+  return true;
+}
+
+// ---------- PLAN GENERATION ----------
+function generatePlan() {
+  const name = $('studentName').value.trim();
+  const targetDate = new Date($('goalDate').value);
+  const today = new Date(); today.setHours(0,0,0,0);
+  const dailyHours = +$('dailyHours').value;
+  const style = $('studyStyle').value;
+  const notes = $('notes').value.trim();
+
+  const days = Math.ceil((targetDate - today) / 86400000) + 1;
+  const subjects = state.subjects.filter(s => s.name.trim());
+
+  const diffWeight = { easy: 1, medium: 1.5, hard: 2.2 };
+  const priWeight = { low: 0.7, medium: 1, high: 1.6 };
+
+  const scored = subjects.map(s => ({
+    ...s,
+    weight: diffWeight[s.difficulty] * priWeight[s.priority],
+  }));
+  const totalWeight = scored.reduce((sum, s) => sum + s.weight, 0);
+  const totalMinutes = days * dailyHours * 60;
+  scored.forEach(s => {
+    s.minutesTotal = Math.round((s.weight / totalWeight) * totalMinutes);
+  });
+
+  const schedule = [];
+  for (let d = 0; d < days; d++) {
+    const date = new Date(today);
+    date.setDate(today.getDate() + d);
+
+    const dailySubjects = [...scored].sort((a,b) => b.weight - a.weight);
+    const blocks = [];
+    let minute = 0;
+    const dailyMinutes = dailyHours * 60;
+    const blockSize = style === 'pomodoro' ? 25 : style === 'focused' ? 50 : 35;
+    const breakSize = style === 'pomodoro' ? 5 : style === 'focused' ? 10 : 7;
+
+    let subjectIndex = 0;
+    let blocksThisDay = Math.floor(dailyMinutes / (blockSize + breakSize));
+    if (blocksThisDay < 1) blocksThisDay = 1;
+
+    for (let b = 0; b < blocksThisDay; b++) {
+      const subj = dailySubjects[subjectIndex % dailySubjects.length];
+      const startH = 17 + Math.floor(minute / 60);
+      const startM = minute % 60;
+      const endTotal = minute + blockSize;
+      const endH = 17 + Math.floor(endTotal / 60);
+      const endM = endTotal % 60;
+
+      blocks.push({
+        type: 'study',
+        subject: subj.name,
+        difficulty: subj.difficulty,
+        priority: subj.priority,
+        task: generateTask(subj, b, d),
+        startTime: `${String(startH).padStart(2,'0')}:${String(startM).padStart(2,'0')}`,
+        endTime: `${String(endH).padStart(2,'0')}:${String(endM).padStart(2,'0')}`,
+        duration: blockSize,
+      });
+
+      minute += blockSize;
+
+      if (b < blocksThisDay - 1) {
+        const breakEnd = minute + breakSize;
+        const bH = 17 + Math.floor(minute / 60);
+        const bM = minute % 60;
+        const beH = 17 + Math.floor(breakEnd / 60);
+        const beM = breakEnd % 60;
+        blocks.push({
+          type: 'break',
+          subject: 'Break',
+          task: b % 2 === 0 ? 'Stretch + water' : 'Walk + screen-free',
+          startTime: `${String(bH).padStart(2,'0')}:${String(bM).padStart(2,'0')}`,
+          endTime: `${String(beH).padStart(2,'0')}:${String(beM).padStart(2,'0')}`,
+          duration: breakSize,
+        });
+        minute = breakEnd;
+      }
+
+      subjectIndex++;
+    }
+
+    schedule.push({
+      dayNumber: d + 1,
+      date: date,
+      dayName: dayNames[date.getDay()],
+      dateStr: date.toLocaleDateString('en-US', { month:'short', day:'numeric' }),
+      blocks,
+    });
+  }
+
+  return {
+    student: name,
+    targetDate,
+    days,
+    dailyHours,
+    style,
+    notes,
+    subjects: scored,
+    schedule,
+    tips: generateTips(scored, dailyHours, days, notes),
+  };
+}
+
+function generateTask(subj, blockIdx, dayIdx) {
+  const phases = [
+    ['Read core chapter', 'Note key concepts', 'Solve 5 problems', 'Review notes'],
+    ['Practice problems', 'Watch tutorial', 'Make flashcards', 'Self-quiz'],
+    ['Review weak areas', 'Mock test section', 'Re-do mistakes', 'Summary recap'],
+  ];
+
+  const phaseIdx = Math.floor(dayIdx / 4) % phases.length;
+  const taskIdx = blockIdx % phases[phaseIdx].length;
+  let task = phases[phaseIdx][taskIdx];
+
+  if (subj.difficulty === 'hard' && dayIdx < 3) {
+    task = 'Foundation review + ' + task.toLowerCase();
+  }
+  if (subj.priority === 'high' && blockIdx === 0) {
+    task = '★ ' + task;
+  }
+
+  return task;
+}
+
+function generateTips(subjects, dailyHours, days, notes) {
+  const tips = [];
+  const hardSubjects = subjects.filter(s => s.difficulty === 'hard');
+  const highPriority = subjects.filter(s => s.priority === 'high');
+
+  if (hardSubjects.length > 0) {
+    tips.push({
+      title: 'Tackle Hard Subjects Early',
+      body: `Schedule ${hardSubjects.map(s=>s.name).join(', ')} during your highest-energy hours. Cognitive load drops by ~30% after 6 hours of being awake.`
+    });
+  }
+
+  if (dailyHours >= 4) {
+    tips.push({
+      title: 'Long Days Need Real Breaks',
+      body: 'You have committed serious hours. Take a 30-minute break every 2 hours and a full meal break — not snacks at the desk.'
+    });
+  } else {
+    tips.push({
+      title: 'Make Short Sessions Count',
+      body: 'With limited daily hours, eliminate distractions completely. Phone in another room. Notifications off. One subject at a time.'
+    });
+  }
+
+  if (days <= 7) {
+    tips.push({
+      title: 'Crunch Mode: Active Recall',
+      body: 'Skip re-reading. Use flashcards, practice tests, and the Feynman technique — explain concepts out loud as if teaching them.'
+    });
+  } else if (days >= 21) {
+    tips.push({
+      title: 'Use Spaced Repetition',
+      body: 'You have time for spacing. Revisit topics on day 1, 3, 7, 14. Anki or Quizlet make this automatic.'
+    });
+  }
+
+  if (highPriority.length > 0) {
+    tips.push({
+      title: 'Priority First Strategy',
+      body: `Front-load ${highPriority.map(s=>s.name).join(', ')} in week one. Easier to learn what is important than to optimize what is not.`
+    });
+  }
+
+  const universal = [
+    { title: 'Sleep Is Studying', body: 'Memory consolidates during sleep. Cutting sleep to study more typically yields lower retention. Aim for 7-8 hours.' },
+    { title: 'Test Yourself, Often', body: 'Active recall beats passive review by a wide margin. Close the book and write down what you remember every 25 minutes.' },
+    { title: 'Hydrate + Move', body: 'Dehydration impairs concentration measurably. Keep water at your desk and stand or walk between blocks.' },
+    { title: 'One Topic at a Time', body: 'Multitasking degrades both tasks. Single-task each block — task-switch only at break boundaries.' },
+  ];
+
+  while (tips.length < 5) {
+    const pick = universal[Math.floor(Math.random() * universal.length)];
+    if (!tips.find(t => t.title === pick.title)) tips.push(pick);
+  }
+
+  if (notes) {
+    const lower = notes.toLowerCase();
+    if (lower.includes('weak') || lower.includes('struggl') || lower.includes('hard')) {
+      tips.unshift({
+        title: 'Address Weak Areas Daily',
+        body: 'You mentioned weak spots. Block 15 minutes at the start of each session specifically for those topics — before fatigue sets in.'
+      });
+    }
+    if (lower.includes('exam') || lower.includes('test')) {
+      tips.unshift({
+        title: 'Mock Exam Mid-Plan',
+        body: 'Take a full-length mock exam at the halfway point under real conditions. Diagnoses gaps better than any review.'
+      });
+    }
+  }
+
+  return tips.slice(0, 6);
+}
+
+// ---------- RENDER ----------
+function renderPlan(plan) {
+  $('planMeta').textContent = `For ${plan.student} · ${plan.style.toUpperCase()} · target ${plan.targetDate.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric'})}`;
+  $('statDays').textContent = plan.days;
+  $('statHours').textContent = plan.days * plan.dailyHours;
+
+  const totalSessions = plan.schedule.reduce((sum, day) =>
+    sum + day.blocks.filter(b => b.type === 'study').length, 0);
+  $('statSessions').textContent = totalSessions;
+
+  const filterContainer = $('subjectFilters');
+  filterContainer.innerHTML = '';
+  plan.subjects.forEach(s => {
+    const chip = document.createElement('div');
+    chip.className = 'filter-chip';
+    chip.dataset.filter = s.name;
+    chip.textContent = s.name;
+    filterContainer.appendChild(chip);
+  });
+
+  document.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      state.filter = chip.dataset.filter;
+      renderSchedule();
+    });
+  });
+
+  renderSchedule();
+  renderTips(plan.tips);
+}
+
+function renderSchedule() {
+  const plan = state.plan;
+  if (!plan) return;
+  const container = $('schedule');
+  container.innerHTML = '';
+
+  let visibleCount = 0;
+
+  plan.schedule.forEach(day => {
+    let blocks = day.blocks;
+
+    if (state.filter !== 'all') {
+      blocks = blocks.filter(b => b.subject === state.filter);
+    }
+
+    if (state.searchTerm) {
+      const q = state.searchTerm.toLowerCase();
+      blocks = blocks.filter(b =>
+        b.subject.toLowerCase().includes(q) ||
+        b.task.toLowerCase().includes(q)
+      );
+    }
+
+    if (blocks.length === 0) return;
+    visibleCount++;
+
+    const card = document.createElement('div');
+    card.className = 'day-card';
+    card.innerHTML = `
+      <div class="day-marker">
+        <div class="day-num">${String(day.dayNumber).padStart(2,'0')}</div>
+        <div class="day-name">${day.dayName} · ${day.dateStr}</div>
+      </div>
+      <div class="blocks">
+        ${blocks.map(b => `
+          <div class="block ${b.type==='break'?'break':''} ${b.priority?'priority-'+b.priority:''}">
+            <div class="block-time">${b.startTime}–${b.endTime}</div>
+            <div>
+              <div class="block-subject">${b.subject}</div>
+              <div class="block-task">${b.task}</div>
+            </div>
+            <div class="block-duration">${b.duration} min</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    container.appendChild(card);
+  });
+
+  if (visibleCount === 0) {
+    container.innerHTML = '<div class="empty-results">No sessions match your filter</div>';
+  }
+}
+
+function renderTips(tips) {
+  const list = $('tipsList');
+  list.innerHTML = '';
+  tips.forEach(t => {
+    const div = document.createElement('div');
+    div.className = 'tip';
+    div.innerHTML = `<strong>${t.title}</strong>${t.body}`;
+    list.appendChild(div);
+  });
+}
+
+// ---------- ACTIONS ----------
+$('generateBtn').addEventListener('click', () => {
+  if (!validate()) return;
+  const btn = $('generateBtn');
+  btn.disabled = true;
+  btn.textContent = 'Generating...';
+
+  setTimeout(() => {
+    state.plan = generatePlan();
+    renderPlan(state.plan);
+    $('results').classList.add('show');
+    $('exportBtn').classList.add('show');
+    btn.disabled = false;
+    btn.textContent = 'Regenerate Plan';
+    $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showToast('Plan generated');
+  }, 500);
+});
+
+$('resetBtn').addEventListener('click', () => {
+  if (!confirm('Clear the form and start over?')) return;
+  state.subjects = [{ name: '', difficulty: 'medium', priority: 'medium' }];
+  state.plan = null;
+  state.filter = 'all';
+  state.searchTerm = '';
+  $('studentName').value = '';
+  $('goalDate').value = '';
+  $('notes').value = '';
+  $('results').classList.remove('show');
+  $('exportBtn').classList.remove('show');
+  $('generateBtn').textContent = 'Generate Plan';
+  $('validation').classList.remove('show');
+  renderSubjects();
+  showToast('Reset complete');
+});
+
+$('searchInput').addEventListener('input', e => {
+  state.searchTerm = e.target.value;
+  renderSchedule();
+});
+
+// ---------- PDF EXPORT ----------
+$('exportBtn').addEventListener('click', () => {
+  const plan = state.plan;
+  if (!plan) return;
+  exportPDF(plan);
+});
+
+function exportPDF(plan) {
+  // Theme colors (RGB tuples for jsPDF)
+  const NAVY = [31, 78, 121];
+  const ACCENT = [46, 117, 182];
+  const TINT = [222, 235, 247];
+  const TINT2 = [242, 247, 252];
+  const INK = [31, 31, 31];
+  const DIM = [89, 89, 89];
+  const BORDER = [191, 191, 191];
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+
+  const PAGE_W = doc.internal.pageSize.getWidth();
+  const PAGE_H = doc.internal.pageSize.getHeight();
+  const M = 50;
+  let y = M;
+
+  function setFill(rgb) { doc.setFillColor(rgb[0], rgb[1], rgb[2]); }
+  function setStroke(rgb) { doc.setDrawColor(rgb[0], rgb[1], rgb[2]); }
+  function setText(rgb) { doc.setTextColor(rgb[0], rgb[1], rgb[2]); }
+
+  function checkPage(needed) {
+    if (y + needed > PAGE_H - M - 30) {
+      doc.addPage();
+      drawHeader();
+      y = M + 50;
+    }
+  }
+
+  function drawHeader() {
+    setFill(NAVY);
+    doc.rect(0, 0, PAGE_W, 32, 'F');
+    setText([255, 255, 255]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('STUDYFORGE', M, 20);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.text(`Plan for ${plan.student}`, PAGE_W - M, 20, { align: 'right' });
+  }
+
+  // ============ COVER ============
+  setFill(NAVY);
+  doc.rect(0, 0, PAGE_W, 220, 'F');
+
+  setText([255, 255, 255]);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11);
+  doc.text('PERSONALIZED STUDY PLAN', M, 70);
+
+  setStroke([255, 255, 255]);
+  doc.setLineWidth(0.5);
+  doc.line(M, 78, M + 60, 78);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(36);
+  doc.text('StudyForge', M, 130);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(16);
+  doc.text(`Plan for ${plan.student}`, M, 165);
+
+  doc.setFontSize(11);
+  doc.setTextColor(220, 230, 240);
+  const targetStr = plan.targetDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  doc.text(`Target Date · ${targetStr}`, M, 188);
+
+  y = 260;
+
+  // ============ SUMMARY ============
+  setText(NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text('Plan Summary', M, y);
+  y += 8;
+  setStroke(NAVY);
+  doc.setLineWidth(1.5);
+  doc.line(M, y, M + 80, y);
+  y += 22;
+
+  // Stats cards
+  const cardW = (PAGE_W - 2 * M - 20) / 3;
+  const stats = [
+    { num: plan.days, label: 'DAYS' },
+    { num: plan.days * plan.dailyHours, label: 'TOTAL HOURS' },
+    { num: plan.schedule.reduce((s, d) => s + d.blocks.filter(b => b.type === 'study').length, 0), label: 'SESSIONS' },
+  ];
+
+  stats.forEach((stat, i) => {
+    const x = M + i * (cardW + 10);
+    setFill(TINT);
+    doc.roundedRect(x, y, cardW, 60, 3, 3, 'F');
+    setText(NAVY);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(24);
+    doc.text(String(stat.num), x + cardW / 2, y + 30, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    setText(DIM);
+    doc.text(stat.label, x + cardW / 2, y + 48, { align: 'center' });
+  });
+
+  y += 80;
+
+  // Detail bar
+  setFill(TINT2);
+  doc.rect(M, y, PAGE_W - 2 * M, 32, 'F');
+  setText(NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.text('STYLE', M + 12, y + 13);
+  doc.text('HOURS / DAY', M + 130, y + 13);
+  doc.text('SUBJECTS', M + 280, y + 13);
+
+  setText(INK);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11);
+  doc.text(plan.style.charAt(0).toUpperCase() + plan.style.slice(1), M + 12, y + 26);
+  doc.text(`${plan.dailyHours}h`, M + 130, y + 26);
+  doc.text(String(plan.subjects.length), M + 280, y + 26);
+  y += 50;
+
+  // ============ SUBJECTS TABLE ============
+  setText(NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text('Subjects & Time Allocation', M, y);
+  y += 8;
+  setStroke(NAVY);
+  doc.line(M, y, M + 130, y);
+  y += 18;
+
+  // Header row
+  setFill(NAVY);
+  doc.rect(M, y, PAGE_W - 2 * M, 22, 'F');
+  setText([255, 255, 255]);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  const tblW = PAGE_W - 2 * M;
+  const cols = [
+    { label: 'SUBJECT', w: 0.35 },
+    { label: 'DIFFICULTY', w: 0.18 },
+    { label: 'PRIORITY', w: 0.18 },
+    { label: 'WEIGHT', w: 0.12 },
+    { label: 'MINUTES', w: 0.17 },
+  ];
+  let cx = M + 10;
+  cols.forEach(c => {
+    doc.text(c.label, cx, y + 14);
+    cx += c.w * tblW;
+  });
+  y += 22;
+
+  // Data rows
+  setText(INK);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  plan.subjects.forEach((s, i) => {
+    if (i % 2 === 1) {
+      setFill(TINT2);
+      doc.rect(M, y, tblW, 22, 'F');
+    }
+    setStroke(BORDER);
+    doc.setLineWidth(0.3);
+    doc.line(M, y + 22, M + tblW, y + 22);
+
+    cx = M + 10;
+    setText(INK);
+    doc.text(s.name, cx, y + 14);
+    cx += cols[0].w * tblW;
+    doc.text(s.difficulty, cx, y + 14);
+    cx += cols[1].w * tblW;
+    doc.text(s.priority, cx, y + 14);
+    cx += cols[2].w * tblW;
+    doc.text(s.weight.toFixed(2), cx, y + 14);
+    cx += cols[3].w * tblW;
+    doc.text(`${s.minutesTotal} min`, cx, y + 14);
+    y += 22;
+  });
+
+  y += 30;
+
+  // ============ DAILY SCHEDULE ============
+  // First, calculate space needed for header + first day card to keep them together
+  const firstDay = plan.schedule[0];
+  const firstStudyBlocks = firstDay.blocks.filter(b => b.type === 'study').length;
+  const firstBreakCount = firstDay.blocks.filter(b => b.type === 'break').length;
+  const firstCardHeight = Math.max(50, 16 + firstStudyBlocks * 18 + (firstBreakCount > 0 ? 14 : 0));
+  checkPage(50 + firstCardHeight);
+
+  setText(NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text('Daily Schedule', M, y);
+  y += 8;
+  setStroke(NAVY);
+  doc.line(M, y, M + 90, y);
+  y += 22;
+
+  plan.schedule.forEach(day => {
+    const studyBlocks = day.blocks.filter(b => b.type === 'study');
+    const breakCount = day.blocks.filter(b => b.type === 'break').length;
+    const cardHeight = Math.max(50, 16 + studyBlocks.length * 18 + (breakCount > 0 ? 14 : 0));
+
+    checkPage(cardHeight + 10);
+
+    setFill(NAVY);
+    doc.rect(M, y, 4, cardHeight, 'F');
+
+    setFill([255, 255, 255]);
+    setStroke([229, 233, 238]);
+    doc.setLineWidth(0.5);
+    doc.rect(M + 4, y, PAGE_W - 2 * M - 4, cardHeight, 'FD');
+
+    setText(NAVY);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(24);
+    doc.text(String(day.dayNumber).padStart(2, '0'), M + 18, y + 28);
+
+    setText(DIM);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.text(`${day.dayName.toUpperCase()} · ${day.dateStr.toUpperCase()}`, M + 18, y + 44);
+
+    let by = y + 16;
+    const blockX = M + 95;
+    const blockW = PAGE_W - M - blockX - 10;
+
+    studyBlocks.forEach(b => {
+      setText(DIM);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text(`${b.startTime}–${b.endTime}`, blockX, by + 8);
+
+      setText(NAVY);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.text(b.subject, blockX + 78, by + 8);
+
+      setText(INK);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      const subjW = doc.getTextWidth(b.subject);
+      // jsPDF's standard Helvetica is WinAnsi-only — replace ★ with ASCII marker
+      const taskAscii = b.task.replace(/★/g, '*');
+      doc.text('— ' + taskAscii, blockX + 78 + subjW + 6, by + 8);
+
+      setText(DIM);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.text(`${b.duration}m`, PAGE_W - M - 14, by + 8, { align: 'right' });
+
+      by += 18;
+    });
+
+    if (breakCount > 0) {
+      setText(DIM);
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8);
+      doc.text(`+ ${breakCount} break${breakCount === 1 ? '' : 's'}`, blockX, by + 8);
+    }
+
+    y += cardHeight + 8;
+  });
+
+  // ============ TIPS ============
+  doc.addPage();
+  drawHeader();
+  y = M + 50;
+
+  setText(NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.text('Study Tips', M, y);
+  y += 12;
+  setStroke(NAVY);
+  doc.setLineWidth(1.5);
+  doc.line(M, y, M + 60, y);
+  y += 24;
+
+  setText(DIM);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text('Generated based on your inputs and study patterns.', M, y);
+  y += 24;
+
+  plan.tips.forEach((tip, i) => {
+    // Pre-compute body lines to know card height
+    setText(INK);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    const bodyLines = doc.splitTextToSize(tip.body, PAGE_W - 2 * M - 50);
+    const cardHeight = Math.max(50, 24 + bodyLines.length * 12);
+
+    checkPage(cardHeight + 14);
+
+    setFill(ACCENT);
+    doc.rect(M, y, 3, cardHeight, 'F');
+
+    setFill(TINT2);
+    setStroke([229, 233, 238]);
+    doc.setLineWidth(0.5);
+    doc.rect(M + 3, y, PAGE_W - 2 * M - 3, cardHeight, 'FD');
+
+    // Number circle
+    setFill(NAVY);
+    doc.circle(M + 22, y + 18, 9, 'F');
+    setText([255, 255, 255]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.text(String(i + 1), M + 22, y + 21, { align: 'center' });
+
+    setText(NAVY);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text(tip.title, M + 40, y + 20);
+
+    setText(INK);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(bodyLines, M + 40, y + 36);
+
+    y += cardHeight + 12;
+  });
+
+  // ============ FOOTER ON FIRST PAGE ============
+  doc.setPage(1);
+  setText(DIM);
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(8);
+  doc.text('Generated by StudyForge — AI Study Planner', M, PAGE_H - 25);
+  doc.text(new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), PAGE_W - M, PAGE_H - 25, { align: 'right' });
+
+  // Page numbers
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    setText(DIM);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text(`${p} / ${totalPages}`, PAGE_W / 2, PAGE_H - 20, { align: 'center' });
+  }
+
+  const filename = `StudyPlan_${plan.student.replace(/\s+/g, '_')}_${plan.targetDate.toISOString().split('T')[0]}.pdf`;
+  doc.save(filename);
+  showToast('PDF downloaded');
+}
+
+// ---------- INIT ----------
+const tomorrow = new Date();
+tomorrow.setDate(tomorrow.getDate() + 14);
+$('goalDate').value = tomorrow.toISOString().split('T')[0];
+$('goalDate').min = new Date().toISOString().split('T')[0];
+
+renderSubjects();
+</script>
+
+</body>
+</html>
